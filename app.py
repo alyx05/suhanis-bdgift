@@ -204,6 +204,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#fff;color:var(--ink
 @keyframes float{50%{transform:rotate(-2.5deg) translateY(-8px)}}
 #vcard{position:absolute;z-index:2;right:4vw;top:51%;transform:translateY(-50%) rotate(1.5deg);width:min(75vw,128vh);aspect-ratio:16/9;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 24px 54px #0003;cursor:default}
 #yt,#vcard iframe{width:100%;height:100%;border:0;pointer-events:none}
+#vplay{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#0007;color:#fff;font-size:28px;cursor:pointer;text-shadow:0 2px 8px #000a}
+#vplay.snd{background:transparent;justify-content:flex-end;padding-bottom:10px;font-size:22px}
+#vplay.snd .pb{display:none}
+#vplay .pb{width:72px;height:72px;border-radius:50%;background:#e0457b;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px #0006}
+#vplay .pb svg{width:34px;height:34px;fill:#fff;margin-left:4px}
 .w1{animation:wv 1.4s infinite;opacity:0}.w2{animation-delay:.35s}.w3{animation-delay:.7s}
 @keyframes wv{0%,100%{opacity:0}40%,70%{opacity:1}}
 
@@ -264,12 +269,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#fff;color:var(--ink
 
 <div class="scene on" id="s1"><div id="t1" class="glow"></div></div>
 
-<div class="scene rot" id="r1"><div class="phone p1"><i></i></div><p>tilt ur phone bbg<br><span class="hrt">&lt;&lt;&lt;3333</span></p></div>
+<div class="scene rot" id="r1"><div class="phone p1"><i></i></div><p>tilt ur phone and turn on the sound<br><span class="hrt">&lt;&lt;&lt;&lt;33333</span></p></div>
 <div class="scene rot" id="r2"><div class="phone p2"><i></i></div><p>tilt ur phone and turn on the sound<br><span class="hrt">&lt;&lt;&lt;&lt;33333</span></p></div>
 
 <div class="scene" id="s2">
   <div id="t2"></div>
-  <div id="vcard" onclick="event.stopPropagation()"><div id="yt"></div></div>
+  <div id="vcard" onclick="event.stopPropagation()"><div id="yt"></div><div id="vplay" onclick="tapPlay(event)"><div class="pb"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></div><b id="vplayTxt">tap to play</b></div></div>
 </div>
 
 <div class="scene" id="s3">
@@ -461,11 +466,32 @@ $('s1').onclick=()=>{if(cur===0)next()};
 
 // ---------- 2: no clicking, moves on only when the video ends ----------
 $('t2').textContent=C.videoText;
+function showPlay(sound){
+  const v=$('vplay');$('vplayTxt').textContent=sound?'tap for sound':'tap to play';
+  v.classList.toggle('snd',!!sound);v.style.display='flex';
+}
+function checkPlay(){
+  if(cur!==1||!player||!player.getPlayerState)return;
+  try{
+    if(player.getPlayerState()!==1)showPlay(false);
+    else if(player.isMuted&&player.isMuted())showPlay(true);
+    else $('vplay').style.display='none';
+  }catch(e){}
+}
+function tapPlay(e){
+  if(e)e.stopPropagation();
+  gesture=true;
+  try{player.unMute();player.setVolume(100);player.playVideo()}catch(x){}
+  $('vplay').style.display='none';
+  setTimeout(checkPlay,1200);
+}
 function startVideo(){
   if(!C.videoId){$('yt').innerHTML='<div style="color:#fff;font-size:28px;padding:30px">add your youtube video id in app.py</div>';return}
-  if(player){player.playVideo();return}
+  if(player){player.playVideo();setTimeout(checkPlay,1500);return}
+  // tries to start WITH sound (she has already tapped the first page). if the phone blocks it, a tap-to-play button shows up.
   const mk=()=>{player=new YT.Player('yt',{videoId:C.videoId,playerVars:{autoplay:1,mute:gesture?0:1,controls:0,rel:0,modestbranding:1,playsinline:1,disablekb:1},
-    events:{onReady:e=>{e.target.playVideo();const f=e.target.getIframe&&e.target.getIframe();if(f)f.style.pointerEvents='none'},onStateChange:e=>{if(e.data===0&&cur===1)next()}}})};
+    events:{onReady:e=>{e.target.playVideo();const f=e.target.getIframe&&e.target.getIframe();if(f)f.style.pointerEvents='none';setTimeout(checkPlay,2000)},
+      onStateChange:e=>{if(e.data===0&&cur===1)next();if(e.data===1){if(gesture){try{player.unMute()}catch(x){}}setTimeout(checkPlay,800)}if(e.data===2||e.data===5||e.data===-1)setTimeout(checkPlay,1500)}}})};
   window.YT&&YT.Player?mk():window.onYouTubeIframeAPIReady=mk;
 }
 
